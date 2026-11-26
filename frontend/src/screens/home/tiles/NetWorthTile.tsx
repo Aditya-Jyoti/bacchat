@@ -100,7 +100,9 @@ export function NetWorthTile({ data, onPress, onLongPress }: { data: HomeSummary
     const n = Math.round((v / unit) * 10) / 10;
     return Number.isInteger(n) ? String(n) : n.toFixed(1);
   };
-  const ink = colors.onPrimaryContainer;
+  const ink = colors.onSurface;
+  // Dividers and grid lines need more contrast than outlineVariant on the tinted hero.
+  const rule = colors.outline;
   const showYear = points.length > 13;
   const every = Math.max(1, Math.ceil(points.length / 6));
   const xItems = points
@@ -115,12 +117,12 @@ export function NetWorthTile({ data, onPress, onLongPress }: { data: HomeSummary
         ? tt('flat', { span: spanText(range, points[0].atMs) })
         : tt(up ? 'up' : 'down', { pct: percent(Math.abs(change.ratio), 1), span: spanText(range, points[0].atMs) });
   return (
-    <HomeTile testID="tile-networth" color={colors.primaryContainer} onPress={onPress} onLongPress={onLongPress} accessibilityLabel={nw ? `${tt('netWorth')} ${formatRupees(nw.netPaise)}` : tt('netWorth')}>
+    <HomeTile testID="tile-networth" color={colors.surfaceContainer} wash={{ color: colors.primary, opacity: 0.12 }} onPress={onPress} onLongPress={onLongPress} accessibilityLabel={nw ? `${tt('netWorth')} ${formatRupees(nw.netPaise)}` : tt('netWorth')}>
       <TileHeader
         icon="savings"
         title={tt('netWorth')}
         bareIcon
-        action={<RangeChips value={range} onChange={setRange} color={colors.primary} onColor={colors.onPrimary} text={ink} />}
+        action={<RangeChips value={range} onChange={setRange} color={colors.primary} onColor={colors.onPrimary} text={colors.onSurfaceVariant} />}
       />
       {nw ? (
         <Text testID="networth-amount" adjustsFontSizeToFit numberOfLines={1} style={[typography.displayMedium, { color: ink, marginTop: 6 }]}>
@@ -143,14 +145,14 @@ export function NetWorthTile({ data, onPress, onLongPress }: { data: HomeSummary
         </View>
       ) : null}
       {nw ? (
-        <View style={{ flexDirection: 'row', marginTop: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.outlineVariant }}>
+        <View style={{ flexDirection: 'row', marginTop: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: rule }}>
           <View style={{ flex: 1, paddingVertical: 10 }}>
-            <Text style={[typography.bodySmall, { color: ink }]}>{tt('own')}</Text>
+            <Text style={[typography.bodySmall, { color: colors.onSurfaceVariant }]}>{tt('own')}</Text>
             <Text testID="networth-own" style={[typography.labelLarge, { fontSize: 16, color: ink }]}>{rupees(nw.ownPaise)}</Text>
           </View>
-          <View style={{ width: 1, backgroundColor: colors.outlineVariant }} />
+          <View style={{ width: 1, backgroundColor: rule }} />
           <View style={{ flex: 1, paddingVertical: 10, paddingLeft: 14 }}>
-            <Text style={[typography.bodySmall, { color: ink }]}>{tt('owe')}</Text>
+            <Text style={[typography.bodySmall, { color: colors.onSurfaceVariant }]}>{tt('owe')}</Text>
             <Text testID="networth-owe" style={[typography.labelLarge, { fontSize: 16, color: ink }]}>{rupees(nw.owePaise)}</Text>
           </View>
         </View>
@@ -163,6 +165,7 @@ export function NetWorthTile({ data, onPress, onLongPress }: { data: HomeSummary
             height={CHART_H}
             title={big ? tt('unitLakh') : tt('unitThousand')}
             format={fmtAxis}
+            gridColor={rule}
             footer={({ width }) => <XLabels width={width} items={xItems} />}
           >
             {({ width, height, y }) => <Line points={points} width={width} height={height} y={y} color={colors.primary} />}

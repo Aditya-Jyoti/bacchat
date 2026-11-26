@@ -22,6 +22,8 @@ export type AxisFrameProps = {
   /** Rows under the plot (x labels, kept row), aligned with the plot area. */
   footer?: (plot: { width: number }) => React.ReactNode;
   testID?: string;
+  /** Colour of the dashed grid lines (default outlineVariant); the base line uses outline. */
+  gridColor?: string;
 };
 
 /** Axis text style shared by every Home chart. */
@@ -36,7 +38,7 @@ export function yFor(scale: Scale, height: number, v: number): number {
   return height * (1 - (v - scale.min) / span);
 }
 
-export function AxisFrame({ scale, height, format, title, labelWidth = 34, children, footer, testID }: AxisFrameProps): React.JSX.Element {
+export function AxisFrame({ scale, height, format, title, labelWidth = 34, children, footer, testID, gridColor }: AxisFrameProps): React.JSX.Element {
   const { colors } = useTheme();
   const axisText = useAxisText();
   const [width, setWidth] = useState(0);
@@ -65,7 +67,7 @@ export function AxisFrame({ scale, height, format, title, labelWidth = 34, child
                 top: y(v),
                 borderTopWidth: 1,
                 borderStyle: v === scale.min ? 'solid' : 'dashed',
-                borderColor: v === scale.min ? colors.outline : colors.outlineVariant,
+                borderColor: v === scale.min ? colors.outline : gridColor ?? colors.outlineVariant,
               }}
             />
           ))}
