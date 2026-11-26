@@ -15,7 +15,7 @@ import { formatRupees } from '../../../lib/format';
 import { useTheme } from '../../../theme';
 import { HomeTile, TileHeader } from './HomeTile';
 import type { HomeSummary, NetPoint } from './homeSummary';
-import { monthShort, percent, tt } from './tileFormat';
+import { monthShort, percent, rupees, tt } from './tileFormat';
 
 export const NET_RANGES = ['6M', '1Y', 'All'] as const;
 export type NetRange = (typeof NET_RANGES)[number];
@@ -124,7 +124,7 @@ export function NetWorthTile({ data, onPress, onLongPress }: { data: HomeSummary
       />
       {nw ? (
         <Text testID="networth-amount" adjustsFontSizeToFit numberOfLines={1} style={[typography.displayMedium, { color: ink, marginTop: 6 }]}>
-          {formatRupees(nw.netPaise)}
+          {rupees(nw.netPaise)}
         </Text>
       ) : (
         <View testID="hero-loading" style={{ marginTop: 8 }}>
@@ -146,12 +146,12 @@ export function NetWorthTile({ data, onPress, onLongPress }: { data: HomeSummary
         <View style={{ flexDirection: 'row', marginTop: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.outlineVariant }}>
           <View style={{ flex: 1, paddingVertical: 10 }}>
             <Text style={[typography.bodySmall, { color: ink }]}>{tt('own')}</Text>
-            <Text testID="networth-own" style={[typography.labelLarge, { fontSize: 16, color: ink }]}>{formatRupees(nw.ownPaise)}</Text>
+            <Text testID="networth-own" style={[typography.labelLarge, { fontSize: 16, color: ink }]}>{rupees(nw.ownPaise)}</Text>
           </View>
           <View style={{ width: 1, backgroundColor: colors.outlineVariant }} />
           <View style={{ flex: 1, paddingVertical: 10, paddingLeft: 14 }}>
             <Text style={[typography.bodySmall, { color: ink }]}>{tt('owe')}</Text>
-            <Text testID="networth-owe" style={[typography.labelLarge, { fontSize: 16, color: ink }]}>{formatRupees(nw.owePaise)}</Text>
+            <Text testID="networth-owe" style={[typography.labelLarge, { fontSize: 16, color: ink }]}>{rupees(nw.owePaise)}</Text>
           </View>
         </View>
       ) : null}
