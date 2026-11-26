@@ -66,7 +66,7 @@ describe('persisted stores round-trip', () => {
   });
 
   it('repairs a damaged home config', async () => {
-    setStorage(createMemoryStorage({ 'bacchat.home': JSON.stringify({ state: { config: [{ id: 'nope' }, { id: 'goals', enabled: false }] }, version: 1 }) }));
+    setStorage(createMemoryStorage({ 'bacchat.home': JSON.stringify({ state: { config: [{ id: 'nope' }, { id: 'goals', enabled: false }] }, version: 2 }) }));
     await hydrateAll();
     const cfg = useHomeConfig.getState().config;
     expect(cfg).toHaveLength(defaultHomeConfig().length);

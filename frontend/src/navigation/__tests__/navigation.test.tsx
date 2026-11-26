@@ -42,7 +42,7 @@ describe('AppNavigation', () => {
     expect(screen.getByTestId('screen-k1')).toBeTruthy();
     for (const t of ['home', 'money', 'goals', 'you']) expect(screen.getByTestId(`tab-${t}`)).toBeTruthy();
 
-    fireEvent.press(screen.getByTestId('section-budget'));
+    fireEvent.press(screen.getByTestId('tile-budget'));
     expect(screen.getByTestId('screen-k15')).toBeTruthy();
   });
 

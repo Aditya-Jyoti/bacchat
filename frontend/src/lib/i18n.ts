@@ -6,6 +6,7 @@
 import { aiUi } from './i18n.ai';
 import { artUi } from './i18n.art';
 import { moreUi } from './i18n.more';
+import { tilesUi } from './i18n.tiles';
 
 
 export const en = {
@@ -18,20 +19,24 @@ export const en = {
     netWorth: 'Net worth',
     ask: 'Ask',
     sections: {
-      insight: 'Bacchat noticed',
-      spend: 'This month',
-      upcoming: 'Coming up',
-      goals: 'Goals',
       budget: 'Budget',
-      accounts: 'Your accounts',
+      kept: 'Kept',
+      spend: 'Spending',
+      upcoming: 'Coming up',
+      insight: 'Noticed',
+      cashflow: 'Money in & out',
+      accounts: 'Own & owe',
+      goals: 'Goals',
     },
     sectionDesc: {
-      insight: 'Small tips from your own data',
-      spend: 'Spend by category',
-      upcoming: 'Bills, card dues and SIPs',
+      budget: 'How much of this month\'s budget is gone',
+      kept: 'How much of your income you kept',
+      spend: 'Where the money went, and when',
+      upcoming: 'The next thing leaving an account',
+      insight: 'One useful heads-up',
+      cashflow: 'Money in and out, six months',
+      accounts: 'Where your money is, and what you owe',
       goals: 'Progress on what you are saving for',
-      budget: 'How this month is pacing',
-      accounts: 'What is yours vs. what is due',
     },
   },
   common: { done: 'Done', save: 'Save', cancel: 'Cancel', back: 'Back', placeholder: 'This screen is coming soon.' },
@@ -1293,6 +1298,7 @@ export const en = {
   aiUi,
   artUi,
   moreUi,
+  tilesUi,
   sample: { rupeeExample: 'Rs \u20B912,34,567' },
 } as const;
 

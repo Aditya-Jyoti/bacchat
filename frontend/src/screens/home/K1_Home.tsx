@@ -1,43 +1,37 @@
-/** k1: Home. Net worth hero, then the sections chosen in k2 (useHomeConfig). */
-import React, { useMemo, useRef, useState } from 'react';
+/**
+ * k1: Home. A greeting, the net worth hero tile, then the tiles chosen in k2 (useHomeConfig) in a
+ * two-column grid. Every tile reads one HomeSummary, computed in a single pass (tiles/homeSummary).
+ */
+import React, { useRef } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Button } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AllocationBar } from '../../components/AllocationBar';
 import { EmptyAccounts } from '../../components/illustrations';
 import { Glyph } from '../../components/Glyph';
-import { NetWorthChart } from '../../components/NetWorthChart';
 import { useTabScrollToTop } from '../../components/useTabScrollToTop';
-import { SkeletonLoader } from '../../components/SkeletonLoader';
 import { useHomeConfig, visibleSections } from '../../data';
-import { formatDateLong, formatDateShort, formatRupees, formatRupeesCompact } from '../../lib/format';
+import { formatDateLong, formatDateShort } from '../../lib/format';
 import { t } from '../../lib/i18n';
-import { useDbQuery, useNetWorth, useNow, useProfile, useServices } from '../../services';
+import { useDbQuery, useNow, useProfile, useServices } from '../../services';
 import { useTheme } from '../../theme';
 import { useGo } from '../useGo';
 import { homeCopy as c } from './copy';
-import { useNetWorthSeries } from './liveData';
-import { renderSection } from './sections/Sections';
-
-type Range = (typeof c.ranges)[number];
-const RANGE_POINTS: Record<Range, number> = { '1M': 2, '3M': 4, '6M': 7, '1Y': 12, All: 12 };
-/** Days shown per point in the daily views. */
-const RANGE_DAYS: Partial<Record<Range, number>> = { '1M': 30, '3M': 90 };
+import { BudgetAlerts } from './tiles/BudgetAlerts';
+import { useHomeSummaryQuery } from './tiles/homeSummary';
+import { NetWorthTile } from './tiles/NetWorthTile';
+import { GRID_EDGE, TILE_GAP, TileGrid } from './tiles/TileGrid';
 
 export default function K1_Home(): React.JSX.Element {
-  const { colors, typography, spacing, shapes } = useTheme();
+  const { colors, typography, spacing } = useTheme();
   const { go } = useGo();
   const scrollRef = useRef<ScrollView>(null);
   useTabScrollToTop(scrollRef);
   const config = useHomeConfig((s) => s.config);
-  const [range, setRange] = useState<Range>('1Y');
-  const count = RANGE_POINTS[range];
   const services = useServices();
   const now = useNow();
   const sample = services.isSample();
-  const net = useNetWorth().data;
-  const series = useNetWorthSeries().data;
+  const summary = useHomeSummaryQuery();
   const navDay = useDbQuery(async (db) => {
     const days = (await db.holdings.list()).map((h) => h.lastNavDate).filter((d): d is string => !!d);
     return days.length ? days.sort().pop() ?? null : null;
@@ -45,21 +39,6 @@ export default function K1_Home(): React.JSX.Element {
   // A brand new notebook: no accounts and no entries yet. Offer the first step instead of a page of zeros.
   const counts = useDbQuery(async (db) => ({ accounts: (await db.accounts.list()).length, entries: (await db.entries.list()).length })).data;
   const isNew = !!counts && counts.accounts === 0 && counts.entries === 0;
-  // 1M shows each day of the last 30 (when the daily series exists); the others show month ends.
-  const days = RANGE_DAYS[range];
-  const daily = days ? series?.daily : undefined;
-  const values = useMemo(() => (daily && days ? daily.values.slice(-days) : series ? series.values.slice(-count) : []), [daily, days, series, count]);
-  const labels = useMemo(() => (daily && days ? daily.labels.slice(-days) : series ? series.labels.slice(-count) : []), [daily, days, series, count]);
-  const segments = useMemo(() => {
-    if (!net) return [];
-    const parts = [
-      { name: t('homeLive.allocFunds'), paise: net.ownBy.mf, color: colors.primary },
-      { name: t('homeLive.allocBank'), paise: net.ownBy.bank, color: colors.chart2 },
-      { name: t('homeLive.allocNps'), paise: net.ownBy.nps, color: colors.chart4 },
-      { name: t('homeLive.allocCash'), paise: net.ownBy.cash, color: colors.onSurfaceVariant },
-    ].filter((p) => p.paise > 0);
-    return parts.map((p) => ({ name: p.name, amountText: formatRupees(p.paise), percent: (p.paise / net.ownPaise) * 100, color: p.color }));
-  }, [net, colors]);
   const hour = new Date(now).getHours();
   const profile = useProfile();
   const salute = t(hour < 12 ? 'homeLive.morning' : hour < 17 ? 'homeLive.afternoon' : 'homeLive.evening');
@@ -69,8 +48,8 @@ export default function K1_Home(): React.JSX.Element {
 
   return (
     <SafeAreaView testID="screen-k1" edges={['top', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.surface }}>
-      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingHorizontal: spacing.screenMargin, paddingTop: 4, paddingBottom: 96 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52 }}>
+      <ScrollView ref={scrollRef} contentContainerStyle={{ paddingHorizontal: GRID_EDGE, paddingTop: 4, paddingBottom: 96 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 52, paddingHorizontal: 8 }}>
           <View>
             <Text style={[typography.bodySmall, { color: colors.onSurfaceVariant }]}>{sample ? c.today : formatDateLong(now)}</Text>
             <Text style={[typography.bodyLarge, { fontSize: 17, fontWeight: '600', color: colors.onSurface }]}>{sample && !profile.custom ? c.greeting : hello}</Text>
@@ -109,95 +88,10 @@ export default function K1_Home(): React.JSX.Element {
           </View>
         </View>
 
-        {/* The hero sits on a soft tinted panel so Home opens with some colour, not a bare page. */}
-        <View testID="hero-panel" style={{ marginTop: 10, padding: 16, paddingBottom: 12, borderRadius: shapes.sheet, backgroundColor: colors.surfaceContainer }}>
-          <Text style={[typography.bodyMedium, { color: colors.onSurfaceVariant, fontSize: 13 }]}>{c.netWorth}</Text>
-          {net ? (
-            <Text accessibilityLabel={`Net worth ${formatRupees(net.netPaise)}`} style={[typography.displayMedium, { color: colors.onSurface, marginTop: 2 }]}>
-              {formatRupees(net.netPaise)}
-            </Text>
-          ) : (
-            <View testID="hero-loading" style={{ marginTop: 8 }}>
-              <SkeletonLoader width="60%" height={40} />
-            </View>
-          )}
-          {series ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 4,
-                  backgroundColor: colors.primaryContainer,
-                  paddingLeft: 6,
-                  paddingRight: 10,
-                  paddingVertical: 3,
-                  borderRadius: 12,
-                }}
-              >
-                <Glyph name={series.deltaPaise >= 0 ? 'north_east' : 'south_east'} size={16} color={colors.onPrimaryContainer} />
-                <Text style={[typography.labelLarge, { fontSize: 13, color: colors.onPrimaryContainer }]}>{formatRupees(series.deltaPaise, { plus: true })}</Text>
-              </View>
-              <Text style={[typography.bodyMedium, { fontSize: 13, color: colors.onSurfaceVariant }]}>{series.since}</Text>
-            </View>
-          ) : null}
-
-          <View style={{ marginTop: 14 }}>
-            {series ? (
-              <NetWorthChart
-                values={values}
-                labels={labels}
-                formatValue={(v) => formatRupeesCompact(Math.round(v), { symbol: true })}
-                formatTooltip={(v) => formatRupees(Math.round(v))}
-                describeChange={(d) => {
-                  const amount = formatRupees(Math.abs(Math.round(d)));
-                  if (Math.round(d) === 0) return t('homeLive.changeNone');
-                  if (daily) return t(d < 0 ? 'homeLive.changeDayOut' : 'homeLive.changeDayIn', { amount });
-                  return t(d < 0 ? 'homeLive.changeMonthOut' : 'homeLive.changeMonthIn', { amount });
-                }}
-              />
-            ) : (
-              <SkeletonLoader height={76} />
-            )}
-            {series?.incomeShort ? (
-              <Text testID="networth-income-note" style={[typography.bodySmall, { color: colors.onSurfaceVariant, marginTop: 6 }]}>
-                {t('homeLive.incomeShort')}
-              </Text>
-            ) : null}
-          </View>
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 10 }} accessibilityRole="radiogroup">
-            {c.ranges.map((r) => {
-              const on = r === range;
-              return (
-                <Pressable
-                  key={r}
-                  testID={`range-${r}`}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => setRange(r)}
-                  style={{ minHeight: spacing.touchTarget, minWidth: 48, justifyContent: 'center' }}
-                >
-                  <View
-                    style={{
-                      paddingHorizontal: 12,
-                      paddingVertical: 5,
-                      borderRadius: 14,
-                      alignItems: 'center',
-                      backgroundColor: on ? colors.primaryContainer : 'transparent',
-                    }}
-                  >
-                    <Text style={[typography.labelMedium, { color: on ? colors.onPrimaryContainer : colors.onSurfaceVariant, fontWeight: on ? '700' : '500' }]}>{r}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <View style={{ marginTop: 4 }}>
-            <AllocationBar segments={segments} />
-          </View>
+        <View style={{ marginTop: 6 }}>
+          <NetWorthTile data={summary.data ?? null} onPress={() => go('k10')} onLongPress={arrange} />
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, paddingHorizontal: 8 }}>
           <Glyph name="lock" size={14} color={colors.onSurfaceVariant} />
           <Text style={[typography.bodySmall, { color: colors.onSurfaceVariant }]}>{privacy}</Text>
         </View>
@@ -228,7 +122,10 @@ export default function K1_Home(): React.JSX.Element {
             </View>
           </View>
         ) : null}
-        {visibleSections(config).map((id) => renderSection(id, { go, arrange }))}
+        <View style={{ marginTop: TILE_GAP, gap: TILE_GAP }}>
+          <BudgetAlerts />
+          <TileGrid ids={visibleSections(config)} data={summary.data ?? null} go={go} arrange={arrange} />
+        </View>
       </ScrollView>
       <Pressable
         testID="fab-add"

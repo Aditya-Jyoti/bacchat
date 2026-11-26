@@ -51,15 +51,15 @@ flowchart LR
   k21 -->|"Returning user"| k1
   k22 -->|"Start fresh"| k1
   k22 -->|"Restore from backup"| k25
-  k1 -->|"Long-press a section"| k2
+  k1 -->|"Long-press a tile"| k2
   k2 -->|"Done"| k1
   k1 -->|"Ask pill"| k18
   k18 -->|"Swipe down"| k1
   k1 -->|"+ button"| k5
   k1 -->|"Own and owe"| k10
   k1 -->|"Coming up"| k17
-  k1 -->|"Budget section"| k15
-  k1 -->|"Tap a goal"| k13
+  k1 -->|"Budget tile"| k15
+  k1 -->|"Goals tile"| k12
   k3 -->|"Entries tab / See entries"| k4
   k4 -->|"Summary tab"| k3
   k4 -->|"By hand"| k5
@@ -160,4 +160,4 @@ flowchart LR
 | Undo snackbar | `screens/money/parts/undoStore.ts` | Undo after deleting entries |
 | Home alerts | `screens/home/alertsStore.ts` | Inline caution banner for overspend; never a modal |
 
-Home (k1) holds net worth pinned first plus six sections the user can reorder and hide in k2: insight, accounts, spend, upcoming, goals, budget.
+Home (k1) is a two-column tile grid (0.4.16, owner's design): the net worth hero is pinned first, then eight tiles the user can reorder and hide in k2: budget, kept, spend, upcoming, insight (Noticed), cashflow (Money in & out), accounts (Own & owe), goals. Budget, Kept, Coming up and Noticed are half width; two adjacent half tiles share a row and a lone one fills its row. Own & owe opens from "Show accounts" (remembered); folded it shows only how the money is split. All tiles read one HomeSummary computed in a single pass (screens/home/tiles/homeSummary.ts). Taps: net worth and Own & owe open k10, Budget k15, Kept and Money in & out k3, Spending k4 (this month), Coming up k17, Goals k12, Noticed the screen its notice is about.

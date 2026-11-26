@@ -9,7 +9,22 @@ import type { HomeSectionId } from './types';
 export type HomeSectionConfig = { id: HomeSectionId; enabled: boolean };
 export type HomeConfig = HomeSectionConfig[];
 
-export const defaultHomeOrder: readonly HomeSectionId[] = ['insight', 'accounts', 'spend', 'upcoming', 'goals', 'budget'];
+export const defaultHomeOrder: readonly HomeSectionId[] = ['budget', 'kept', 'spend', 'upcoming', 'insight', 'cashflow', 'accounts', 'goals'];
+
+/** Half-width tiles; two in a row sit side by side, a lone one fills the row. */
+export const HALF_TILES: ReadonlySet<HomeSectionId> = new Set<HomeSectionId>(['budget', 'kept', 'upcoming', 'insight']);
+
+/** Rows of the tile grid: a pair of adjacent half tiles, or one tile on its own. */
+export function tileRows(ids: readonly HomeSectionId[]): HomeSectionId[][] {
+  const rows: HomeSectionId[][] = [];
+  for (let i = 0; i < ids.length; i++) {
+    if (HALF_TILES.has(ids[i]) && i + 1 < ids.length && HALF_TILES.has(ids[i + 1])) {
+      rows.push([ids[i], ids[i + 1]]);
+      i += 1;
+    } else rows.push([ids[i]]);
+  }
+  return rows;
+}
 
 export function defaultHomeConfig(): HomeConfig {
   return defaultHomeOrder.map((id) => ({ id, enabled: true }));
@@ -93,7 +108,15 @@ export const useHomeConfig = registerPersisted(
       }),
       {
         name: 'bacchat.home',
-        version: 1,
+        // v2: the tile grid. The old list order paired half tiles badly, so the new default order
+        // is used and only the shown or hidden choice of each old section is kept.
+        version: 2,
+        migrate: (persisted, version) => {
+          const old = (persisted as { config?: unknown } | undefined)?.config;
+          if (version >= 2 || !Array.isArray(old)) return persisted as { config: HomeConfig };
+          const hidden = new Set(old.filter((s) => s && typeof s === 'object' && (s as { enabled?: unknown }).enabled === false).map((s) => (s as { id: string }).id));
+          return { config: defaultHomeOrder.map((id) => ({ id, enabled: !hidden.has(id) })) };
+        },
         storage: persistStorage<{ config: HomeConfig }>(),
         partialize: (s) => ({ config: s.config }),
         merge: (persisted, current) => ({

@@ -9,6 +9,7 @@ import K1_Home from '../K1_Home';
 import { useBudgetAlerts } from '../alertsStore';
 import { DAILY_POINTS, duesCopy, duesInsight, reconstructDaily, reconstructSeries, sampleSeriesFor } from '../liveData';
 import { useHomeConfig } from '../../../data';
+import { useHomeCollapsed } from '../sections/HomeSection';
 
 const NOW = new Date(2026, 9, 24, 21, 30).getTime();
 const at = (m: number, d: number, h = 12): number => new Date(2026, m, d, h).getTime();
@@ -139,7 +140,8 @@ describe.each(['light', 'dark'] as const)('k1 Home live (%s)', (mode) => {
     const { findByText, queryByText, getByText } = renderWithTheme(<K1_Home />, mode, { servicesOptions: { seed: false } });
     expect(await findByText('Nothing spent this month yet.')).toBeTruthy();
     expect(getByText('No goals yet. Start one in Goals.')).toBeTruthy();
-    expect(getByText('No budget yet. Set one when you are ready.')).toBeTruthy();
+    expect(getByText('No budget yet')).toBeTruthy();
+    expect(getByText('No income yet')).toBeTruthy();
     expect(getByText('Nothing due in the next few weeks.')).toBeTruthy();
     expect(queryByText(/card bill/)).toBeNull();
     useBudget.getState().reset();
@@ -148,71 +150,79 @@ describe.each(['light', 'dark'] as const)('k1 Home live (%s)', (mode) => {
   it('shows the overall monthly budget on Home even with no separate budgets', async () => {
     useBudget.getState().save({ totalPaise: 2000000, nudge: '90', rollover: true });
     const { findByText, getByTestId } = renderWithTheme(<K1_Home />, mode, { servicesOptions: { seed: false } });
-    expect(await findByText(/left of \u20B920,000/)).toBeTruthy();
-    // Nothing spent yet: the captions under the bar say so.
-    const captions = within(getByTestId('home-budget-captions'));
-    expect(captions.getByText('\u20B90 spent')).toBeTruthy();
-    expect(captions.getByText('\u20B920,000 left')).toBeTruthy();
+    expect(await findByText('\u20B920,000 left')).toBeTruthy();
+    expect(getByTestId('budget-pct').props.children).toBe('0%');
     useBudget.getState().reset();
   });
 
-  it('lists every goal on Home, with reached ones tagged Done at the bottom', async () => {
+  it('Kept shows the share of income still yours, floored at zero', async () => {
+    const db = await smallDb();
+    const { findByTestId, getByText } = renderWithTheme(<K1_Home />, mode, { db, servicesOptions: { seed: false, now: () => NOW } });
+    // 50,000 in, 8,000 out: 84% kept.
+    expect((await findByTestId('kept-pct')).props.children).toBe('84%');
+    expect(getByText('\u20B942,000 saved')).toBeTruthy();
+    expect(getByText('of \u20B950,000 income')).toBeTruthy();
+  });
+
+  it('Goals shows up to four rings, closest deadline first, open pots and reached goals last', async () => {
     const db = await smallDb();
     await db.goals.putMany([
       { id: 'g-fun', name: 'Fun', icon: 'star', targetPaise: 20_000_00, accountId: 'a1' },
-      { id: 'g-laptop', name: 'Laptop', icon: 'laptop_mac', targetPaise: 1_50_000_00, accountId: 'a1' },
-      { id: 'g-trip', name: 'Trip', icon: 'flight', targetPaise: 40_000_00, accountId: 'a1' },
+      { id: 'g-laptop', name: 'Laptop', icon: 'laptop_mac', targetPaise: 1_50_000_00, accountId: 'a1', targetDate: '2027-06-01' },
+      { id: 'g-trip', name: 'Trip', icon: 'flight', targetPaise: 40_000_00, accountId: 'a1', targetDate: '2026-12-20' },
       { id: 'g-round', name: 'Round Ups', icon: 'savings', targetPaise: 0, accountId: 'a1' },
+      { id: 'g-bike', name: 'Bike', icon: 'two_wheeler', targetPaise: 90_000_00, accountId: 'a1' },
     ]);
     await db.allocations.putMany([
       { id: 'x1', goalId: 'g-fun', accountId: 'a1', amountPaise: 20_185_00 },
-      { id: 'x2', goalId: 'g-laptop', accountId: 'a1', amountPaise: 60_460_00 },
+      { id: 'x2', goalId: 'g-laptop', accountId: 'a1', amountPaise: 60_000_00 },
       { id: 'x3', goalId: 'g-trip', accountId: 'a1', amountPaise: 10_000_00 },
       { id: 'x4', goalId: 'g-round', accountId: 'a1', amountPaise: 731_00 },
     ]);
-    const { findByText, getByTestId, getByText, queryByText } = renderWithTheme(<K1_Home />, mode, { db, servicesOptions: { seed: false, now: () => NOW } });
-    expect(await findByText('\u20B920,185 \u00B7 Done')).toBeTruthy();
-    const names = within(getByTestId('section-goals'))
-      .getAllByRole('button')
-      .map((b) => String(b.props.accessibilityLabel ?? ''))
-      .filter((l) => /^(Fun|Laptop|Trip|Round Ups),/.test(l))
-      .map((l) => l.split(',')[0]);
-    expect(names).toEqual(['Laptop', 'Trip', 'Round Ups', 'Fun']);
-    // An open pot has no target: just its amount, never "/ Rs 0".
-    expect(getByText('\u20B9731')).toBeTruthy();
-    expect(queryByText(/\/ \u20B90/)).toBeNull();
+    const { findByText, getByTestId } = renderWithTheme(<K1_Home />, mode, { db, servicesOptions: { seed: false, now: () => NOW } });
+    expect(await findByText('5 goals')).toBeTruthy();
+    const tile = within(getByTestId('tile-goals'));
+    expect(tile.getByText('25%')).toBeTruthy();
+    expect(tile.getByText('40%')).toBeTruthy();
+    expect(tile.getByText('Trip')).toBeTruthy();
+    expect(tile.getByText('Bike')).toBeTruthy();
+    expect(tile.getByText('Fun')).toBeTruthy();
+    // The fifth (the open pot) waits in Goals.
+    expect(tile.queryByText('Round Ups')).toBeNull();
   });
 
-  it('a card with a bill day shows the bill to pay and this cycle as two lines', async () => {
+  it('Own & owe opens to show each account; card dues carry a minus and the limit used', async () => {
+    useHomeCollapsed.getState().reset();
     const NOW = new Date(2026, 10, 26, 18).getTime();
     const db = createMemoryDb();
     await db.accounts.put({ id: 'cc', name: 'Slice Credit', kind: 'card', balancePaise: 0, openingBalancePaise: 0, icon: 'credit_card' });
     await db.debts.put({ id: 'd-cc', accountId: 'cc', dueDay: 9, statementDay: 25, outstandingPaise: 0, openingOutstandingPaise: 0, limitPaise: 1_76_000_00 });
     const spend = (id: string, day: number, rs: number) => ({ id, amountPaise: rs * 100, direction: 'out' as const, at: new Date(2026, 10, day, 12).getTime(), merchant: id, note: null, categoryId: null, accountId: 'cc', method: 'card' as const, upiId: null, sources: [{ kind: 'shot' as const }], status: 'confirmed' as const, aiAdded: false });
     await db.entries.putMany([spend('Zomato', 20, 69_270), spend('Amazon', 26, 2_304)]);
-    const { findByText, getByText, queryByText } = renderWithTheme(<K1_Home />, mode, { db, servicesOptions: { seed: false, now: () => NOW } });
-    expect(await findByText('Card bill')).toBeTruthy();
-    expect(getByText('Pay by 9 Dec')).toBeTruthy();
-    expect(getByText('\u20B969,270')).toBeTruthy();
-    expect(getByText('Card, this cycle')).toBeTruthy();
-    expect(getByText('Next bill on 25 Dec')).toBeTruthy();
-    expect(getByText('\u20B92,304')).toBeTruthy();
-    expect(queryByText('Card dues')).toBeNull();
+    const { findByTestId, getByTestId, queryByTestId, getByText } = renderWithTheme(<K1_Home />, mode, { db, servicesOptions: { seed: false, now: () => NOW } });
+    await findByTestId('ownowe-toggle');
+    expect(queryByTestId('ownowe-list')).toBeNull();
+    fireEvent.press(getByTestId('ownowe-toggle'));
+    expect(getByTestId('ownowe-list')).toBeTruthy();
+    expect(within(getByTestId('ownowe-list')).getByText('-\u20B971,574')).toBeTruthy();
+    expect(getByText(/of \u20B91,76,000 limit/)).toBeTruthy();
+    useHomeCollapsed.getState().reset();
   });
 
-  it('This month shows the pace in words, a share bar, the top three and the rest together', async () => {
+  it('Spending shows the top five, the rest together and the biggest category against last month', async () => {
     const NOW = new Date(2026, 10, 26, 18).getTime();
     const db = createMemoryDb();
     await db.accounts.put({ id: 'sb', name: 'Slice Savings', kind: 'bank', balancePaise: 1_00_000_00, openingBalancePaise: 1_00_000_00, icon: 'account_balance' });
-    await db.categories.putMany(['Travel', 'Food', 'Groceries', 'Fun', 'Gifts'].map((n) => ({ id: n.toLowerCase(), name: n, icon: 'category' })));
+    await db.categories.putMany(['Travel', 'Food', 'Groceries', 'Fun', 'Gifts', 'Books'].map((n) => ({ id: n.toLowerCase(), name: n, icon: 'category' })));
     const e = (id: string, cat: string, m: number, day: number, rs: number) => ({ id, amountPaise: rs * 100, direction: 'out' as const, at: new Date(2026, m, day, 12).getTime(), merchant: id, note: null, categoryId: cat, accountId: 'sb', method: 'upi' as const, upiId: null, sources: [{ kind: 'hand' as const }], status: 'confirmed' as const, aiAdded: false });
-    await db.entries.putMany([e('a', 'travel', 10, 3, 26_000), e('b', 'food', 10, 5, 13_000), e('c', 'groceries', 10, 6, 6_500), e('d', 'fun', 10, 7, 2_600), e('f', 'gifts', 10, 8, 1_300), e('old', 'food', 9, 10, 10_000)]);
-    const { findByTestId, getByTestId, getByText } = renderWithTheme(<K1_Home />, mode, { db, servicesOptions: { seed: false, now: () => NOW } });
-    expect((await findByTestId('spend-pace')).props.children).toBe('About \u20B91,900 a day so far, \u20B939,400 more than Oct by this point.');
-    expect(getByTestId('spend-top-Travel')).toBeTruthy();
-    expect(getByTestId('spend-top-Groceries')).toBeTruthy();
-    expect(getByText('2 more categories')).toBeTruthy();
-    expect(getByText('See the whole month')).toBeTruthy();
+    await db.entries.putMany([e('a', 'travel', 10, 3, 26_000), e('b', 'food', 10, 5, 13_000), e('c', 'groceries', 10, 6, 6_500), e('d', 'fun', 10, 7, 2_600), e('f', 'gifts', 10, 8, 1_300), e('g', 'books', 10, 9, 600), e('old', 'travel', 9, 10, 10_000)]);
+    const { findByText, getByTestId } = renderWithTheme(<K1_Home />, mode, { db, servicesOptions: { seed: false, now: () => NOW } });
+    expect(await findByText('Everything else')).toBeTruthy();
+    const tile = within(getByTestId('tile-spend'));
+    expect(tile.getAllByText('Travel').length).toBeGreaterThan(0);
+    expect(tile.getByText('Gifts')).toBeTruthy();
+    expect(tile.queryByText('Books')).toBeNull();
+    expect(tile.getByText(/is your biggest category at \u20B926,000, \u20B916,000 more than October by this point\./)).toBeTruthy();
   });
 
   it('uses the real clock greeting outside sample mode', async () => {
@@ -231,7 +241,8 @@ describe.each(['light', 'dark'] as const)('k1 Home live (%s)', (mode) => {
     const banner = await findByTestId('alert-eating-out');
     expect(banner).toBeTruthy();
     expect(getByText(/Eating out went \u20B92,000 past its budget\./)).toBeTruthy();
-    expect(getByText(/One card bill/)).toBeTruthy();
+    // Noticed puts the budget first (over budget outranks the card bill).
+    expect(getByText('Eating out is \u20B92,000 past its budget. A couple of lighter days evens it out.')).toBeTruthy();
     await act(async () => {
       fireEvent.press(getByText('Raise to \u20B98,000'));
     });

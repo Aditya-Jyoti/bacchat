@@ -113,7 +113,8 @@ export type BudgetItem = {
   over?: boolean;
 };
 
-export type HomeSectionId = 'insight' | 'spend' | 'upcoming' | 'goals' | 'budget' | 'accounts';
+/** Home tiles under the net worth hero (k1). Half-width: budget, kept, upcoming, insight; the rest are wide. */
+export type HomeSectionId = 'budget' | 'kept' | 'spend' | 'upcoming' | 'insight' | 'cashflow' | 'accounts' | 'goals';
 
 export type SectionMeta = { label: string; desc: string; icon: string };
 

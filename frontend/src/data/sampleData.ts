@@ -367,12 +367,14 @@ const section = (id: HomeSectionId, icon: string): SectionMeta => ({
 });
 
 export const sectionMeta: Record<HomeSectionId, SectionMeta> = {
-  insight: section('insight', 'auto_awesome'),
+  budget: section('budget', 'account_balance_wallet'),
+  kept: section('kept', 'percent'),
   spend: section('spend', 'donut_small'),
   upcoming: section('upcoming', 'event_upcoming'),
-  goals: section('goals', 'flag'),
-  budget: section('budget', 'account_balance_wallet'),
+  insight: section('insight', 'auto_awesome'),
+  cashflow: section('cashflow', 'bar_chart'),
   accounts: section('accounts', 'account_balance'),
+  goals: section('goals', 'flag'),
 };
 
 export const keypadKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'backspace'] as const;

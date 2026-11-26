@@ -73,19 +73,19 @@ describe('sample data', () => {
     expect(screenshotRows.filter((r) => r.status === 'match')).toHaveLength(1);
     expect(screenshotRows.filter((r) => r.status === 'conflict')).toHaveLength(1);
     expect(entryDays[0].items).toHaveLength(7);
-    expect(Object.keys(sectionMeta)).toHaveLength(6);
+    expect(Object.keys(sectionMeta)).toHaveLength(8);
   });
 });
 
 describe('home config', () => {
   it('defaults to the design order, all on', () => {
     const c = defaultHomeConfig();
-    expect(c.map((s) => s.id)).toEqual(['insight', 'accounts', 'spend', 'upcoming', 'goals', 'budget']);
+    expect(c.map((s) => s.id)).toEqual(['budget', 'kept', 'spend', 'upcoming', 'insight', 'cashflow', 'accounts', 'goals']);
     expect(c.every((s) => s.enabled)).toBe(true);
   });
   it('moves and hides', () => {
     let c = moveSection(defaultHomeConfig(), 0, 2);
-    expect(c.map((s) => s.id).slice(0, 3)).toEqual(['accounts', 'spend', 'insight']);
+    expect(c.map((s) => s.id).slice(0, 3)).toEqual(['kept', 'spend', 'budget']);
     c = setSectionEnabled(c, 'spend', false);
     expect(visibleSections(c)).not.toContain('spend');
     expect(moveSection(c, 0, 99)).toBe(c);
@@ -97,13 +97,13 @@ describe('home config', () => {
     expect(deserializeHomeConfig(null)).toEqual(defaultHomeConfig());
     const fixed = normalizeHomeConfig([{ id: 'goals', enabled: false }, { id: 'goals' }, { id: 'zzz' }, 5]);
     expect(fixed[0]).toEqual({ id: 'goals', enabled: false });
-    expect(fixed).toHaveLength(6);
+    expect(fixed).toHaveLength(8);
   });
   it('store updates', () => {
     useHomeConfig.getState().reset();
-    useHomeConfig.getState().setEnabled('budget', false);
-    useHomeConfig.getState().move(5, 0);
-    expect(useHomeConfig.getState().config[0].id).toBe('budget');
+    useHomeConfig.getState().setEnabled('goals', false);
+    useHomeConfig.getState().move(7, 0);
+    expect(useHomeConfig.getState().config[0].id).toBe('goals');
     useHomeConfig.getState().hydrate(null);
     expect(useHomeConfig.getState().config).toEqual(defaultHomeConfig());
   });
