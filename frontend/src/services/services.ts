@@ -5,7 +5,7 @@
  */
 import { ensureOpeningBalances } from '../data/db/queries/balances';
 import { createMemoryDb, openBacchatDb, seedFromSampleData, seedIfEmpty, seedStandardCategories, SAMPLE_EXITED_FLAG, SAMPLE_TODAY, SEED_FLAG, dateKey, type BacchatDb, type OpenOptions } from '../data/db';
-import { createAdvisor, type Advisor } from '../lib/ai';
+import { createAdvisor, useAiPreferences, type Advisor } from '../lib/ai';
 import { createAiService, type AiService, type AiServiceOptions } from './aiService';
 import { usePreferences } from '../lib/preferences';
 import { useGoalPlans } from '../screens/goals/goalPlanStore';
@@ -197,7 +197,7 @@ function build(raw: BacchatDb, opts: ServicesOptions, state: BuildState): Servic
     async createAdvisor() {
       // The routed provider reads the current mode, keys and consent on every call; the advisor is rebuilt on any change anyway.
       if (!(await ai.canAdvise())) return null;
-      advisor ??= createAdvisor({ provider: ai.advisorProvider(), db, now: services.now });
+      advisor ??= createAdvisor({ provider: ai.advisorProvider(), db, now: services.now, shareEntries: () => useAiPreferences.getState().aiAskEntries });
       return advisor;
     },
 

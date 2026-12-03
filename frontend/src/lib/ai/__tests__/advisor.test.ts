@@ -462,3 +462,58 @@ describe('streaming', () => {
     expect(ev[ev.length - 1]).toMatchObject({ type: 'done', text: 'Goa is close.' });
   });
 });
+
+describe('find_entries (opt-in: entries and notes)', () => {
+  const at = (d: number, h = 12) => new Date(2026, 9, d, h).getTime();
+  beforeEach(async () => {
+    await db.entries.put({ id: 'n1', amountPaise: 98139, direction: 'out', at: at(20), merchant: 'Zomato', note: 'Theobroma for Suyesha', categoryId: null, accountId: null, method: 'card', sources: [{ kind: 'sms' }], status: 'confirmed', aiAdded: false });
+    await db.entries.put({ id: 'n2', amountPaise: 1800000, direction: 'out', at: at(21), merchant: 'Anytime Fitness', note: '6 month gym membership', categoryId: null, accountId: null, method: 'card', sources: [{ kind: 'sms' }], status: 'toReview', aiAdded: true });
+    await db.entries.put({ id: 'n3', amountPaise: 500, direction: 'out', at: at(21), merchant: 'Gone', note: 'Suyesha deleted', categoryId: null, accountId: null, method: 'cash', sources: [{ kind: 'hand' }], status: 'confirmed', aiAdded: false });
+    await db.entries.remove('n3');
+  });
+
+  it('is not listed and refuses while the setting is off', async () => {
+    const off = createAdvisorTools(db, () => SAMPLE_TODAY);
+    expect(off.definitions.map((d) => d.name)).not.toContain('find_entries');
+    expect((await off.run('find_entries', {})).ok).toBe(false);
+    const alsoOff = createAdvisorTools(db, () => SAMPLE_TODAY, { shareEntries: () => false });
+    expect((await alsoOff.run('find_entries', {})).ok).toBe(false);
+  });
+
+  it('returns matching entries with notes, newest first, skipping deleted rows', async () => {
+    const tools = createAdvisorTools(db, () => SAMPLE_TODAY, { shareEntries: () => true });
+    expect(tools.definitions.map((d) => d.name)).toContain('find_entries');
+    const r = await tools.run('find_entries', { text: 'suyesha', from: '2026-10-01', to: '2026-10-24' });
+    if (!r.ok) throw new Error(r.message);
+    const v = r.value as any;
+    expect(v.matched).toBe(1);
+    expect(v.entries[0]).toMatchObject({ date: '2026-10-20', kind: 'spent', amountRupees: 981.39, payee: 'Zomato', note: 'Theobroma for Suyesha', paidWith: 'card' });
+    const gym = (await tools.run('find_entries', { text: 'GYM' })) as any;
+    expect(gym.value.entries[0]).toMatchObject({ payee: 'Anytime Fitness', toReview: true });
+    const all = (await tools.run('find_entries', { from: '2026-10-20', to: '2026-10-21', limit: 60 })) as any;
+    const ids = all.value.entries.map((e: any) => e.payee);
+    expect(ids.indexOf('Anytime Fitness')).toBeLessThan(ids.indexOf('Zomato'));
+    expect(ids).not.toContain('Gone');
+  });
+
+  it('rejects bad input', async () => {
+    const tools = createAdvisorTools(db, () => SAMPLE_TODAY, { shareEntries: () => true });
+    for (const input of [{ from: '20 Oct' }, { from: '2026-02-30' }, { from: '2026-10-21', to: '2026-10-20' }, { limit: 0 }, { limit: 61 }, { direction: 'sideways' }]) {
+      expect((await tools.run('find_entries', input)).ok).toBe(false);
+    }
+  });
+
+  it('the advisor offers it and sends notes only when allowed', async () => {
+    const off = scripted([jsonRes(toolUse('1', 'find_entries', { text: 'gym' })), jsonRes(endTurn('ok'))]);
+    await collect(make(off.f).ask('What was the gym spend?'));
+    expect(off.calls[0].body.tools.map((t: any) => t.name)).not.toContain('find_entries');
+    expect(JSON.stringify(off.calls[1].body)).not.toContain('6 month gym membership');
+
+    const on = scripted([jsonRes(toolUse('1', 'find_entries', { text: 'gym' })), jsonRes(endTurn('ok'))]);
+    const ev = await collect(make(on.f, { shareEntries: () => true }).ask('What was the gym spend?'));
+    expect(on.calls[0].body.tools.map((t: any) => t.name)).toContain('find_entries');
+    expect(on.calls[0].body.system).toContain('find_entries');
+    expect(ev.find((e) => e.type === 'tool_result')).toMatchObject({ ok: true });
+    expect(JSON.stringify(on.calls[1].body)).toContain('6 month gym membership');
+  });
+});

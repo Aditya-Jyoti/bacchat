@@ -22,6 +22,7 @@ export default function K18_Ask(): React.JSX.Element {
   const noKey = ask.hasKey === false;
   const mode = useAiPreferences((s) => s.aiFeatureModes.advisor ?? s.aiMode);
   const cloudModel = useAiPreferences((st) => st.aiOpenAiModel.trim());
+  const shareEntries = useAiPreferences((st) => st.aiAskEntries);
 
   // Swipe down on the grabber area dismisses the sheet.
   const pan = useMemo(
@@ -67,14 +68,17 @@ export default function K18_Ask(): React.JSX.Element {
         </View>
         <View style={{ paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Glyph name="auto_awesome" size={22} color={colors.primary} />
-          <Text accessibilityRole="header" style={[typography.titleMedium, { flex: 1, fontSize: 20, color: colors.onSurface }]}>
+          {/* The title keeps its width; a long model name in the badge is cut short instead. */}
+          <Text accessibilityRole="header" numberOfLines={1} style={[typography.titleMedium, { flexShrink: 0, fontSize: 20, color: colors.onSurface }]}>
             {a('title')}
           </Text>
+          <View style={{ flex: 1 }} />
           <View
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: colors.surfaceContainerHigh }}
+            testID="ask-engine-badge"
+            style={{ flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: colors.surfaceContainerHigh }}
           >
             <Glyph name={mode === 'cloud' ? 'key' : 'phone_android'} size={14} color={colors.onSurfaceVariant} />
-            <Text style={[typography.labelSmall, { fontWeight: '600', color: colors.onSurfaceVariant }]}>{mode === 'cloud' ? t('askUi.badge', { model: cloudModel || t('youUi.aiNotSet') }) : mode === 'device' ? t('aiUi.modeDeviceLong') : mode === 'auto' ? t('aiUi.modeAutoLong') : t('aiUi.modeOffLong')}</Text>
+            <Text numberOfLines={1} ellipsizeMode="middle" style={[typography.labelSmall, { flexShrink: 1, fontWeight: '600', color: colors.onSurfaceVariant }]}>{mode === 'cloud' ? t('askUi.badge', { model: cloudModel || t('youUi.aiNotSet') }) : mode === 'device' ? t('aiUi.modeDeviceLong') : mode === 'auto' ? t('aiUi.modeAutoLong') : t('aiUi.modeOffLong')}</Text>
           </View>
         </View>
 
@@ -92,7 +96,7 @@ export default function K18_Ask(): React.JSX.Element {
               </Pressable>
             </View>
           ) : ask.messages.length === 0 && ask.hasKey ? (
-            <Text testID="ask-intro" style={[typography.bodyMedium, { color: colors.onSurfaceVariant, lineHeight: 22 }]}>{a('intro')}</Text>
+            <Text testID="ask-intro" style={[typography.bodyMedium, { color: colors.onSurfaceVariant, lineHeight: 22 }]}>{a(shareEntries ? 'introEntries' : 'intro')}</Text>
           ) : null}
           {ask.messages.map((m) =>
             m.role === 'user' ? (
@@ -107,7 +111,7 @@ export default function K18_Ask(): React.JSX.Element {
 
         <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 4, flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <Glyph name="lock" size={13} color={colors.onSurfaceVariant} />
-          <Text style={[typography.labelSmall, { fontWeight: '400', color: colors.onSurfaceVariant }]}>{a('privacy')}</Text>
+          <Text style={[typography.labelSmall, { fontWeight: '400', color: colors.onSurfaceVariant }]}>{a(shareEntries ? 'privacyEntries' : 'privacy')}</Text>
         </View>
         <View
           style={{

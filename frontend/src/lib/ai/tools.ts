@@ -4,6 +4,10 @@
  * handles, notes, message text or single transactions. User-chosen labels for goals and
  * categories are allowed because answers need them ("Goa with friends"); cards are anonymised as
  * "Card 1", "Card 2".
+ *
+ * One exception, opt-in only: find_entries (ENTRY_TOOL) returns single entries with payee,
+ * category, account and the owner's own note. It is offered to the model only when the owner has
+ * switched on "Let Ask read entries and notes" in Settings; otherwise it is not listed and refuses.
  */
 import type { BacchatDb } from '../../data/db/repositories';
 import {
@@ -26,7 +30,10 @@ export type ToolDefinition = {
 };
 
 export const TOOL_NAMES = ['goals', 'cash_flow', 'card_dues', 'affordability', 'spend_summary'] as const;
-export type ToolName = (typeof TOOL_NAMES)[number];
+export type ToolName = (typeof TOOL_NAMES)[number] | 'find_entries';
+
+/** Most rows find_entries returns in one call. */
+export const MAX_ENTRY_ROWS = 60;
 
 export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
@@ -78,9 +85,40 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   },
 ];
 
+/** Opt-in: single entries with their notes. Listed only when the owner allows it. */
+export const ENTRY_TOOL: ToolDefinition = {
+  name: 'find_entries',
+  description:
+    'Read-only. Individual entries (spends, money in and moves between own accounts) with date, amount, payee, category, account, how it was paid and the owner\'s own note explaining it. ' +
+    'Filter by dates, by text (matched against payee, note and category) and by direction. Newest first. Amounts are in rupees. ' +
+    'Use it to explain what a spend was for, to find spends for a person or a purpose, or to list what made up a total.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      from: { type: 'string', description: 'YYYY-MM-DD, first day to include. Default 90 days ago.' },
+      to: { type: 'string', description: 'YYYY-MM-DD, last day to include. Default today.' },
+      text: { type: 'string', description: 'Words to look for in the payee, note or category, for example "gym" or "Suyesha". Case does not matter.' },
+      direction: { type: 'string', enum: ['spent', 'received', 'moved', 'any'], description: 'Default any.' },
+      limit: { type: 'integer', minimum: 1, maximum: MAX_ENTRY_ROWS, description: `Most rows to return, default 30, at most ${MAX_ENTRY_ROWS}.` },
+    },
+    required: [],
+    additionalProperties: false,
+  },
+};
+
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+function parseDay(v: unknown): number | null | undefined {
+  if (v === undefined || v === '') return undefined;
+  const m = typeof v === 'string' ? DAY.exec(v) : null;
+  if (!m) return null;
+  const t = new Date(+m[1], +m[2] - 1, +m[3]).getTime();
+  return Number.isNaN(t) || new Date(t).getDate() !== +m[3] ? null : t;
+}
+
 export type ToolOutcome = { ok: true; value: unknown } | { ok: false; message: string };
 
 export type AdvisorTools = {
+  /** The aggregate tools, plus ENTRY_TOOL when entries may be read. */
   definitions: ToolDefinition[];
   run(name: string, input: unknown): Promise<ToolOutcome>;
 };
@@ -91,7 +129,13 @@ function asObject(input: unknown): Record<string, unknown> {
   return input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
 }
 
-export function createAdvisorTools(db: BacchatDb, now: () => number = Date.now): AdvisorTools {
+export type AdvisorToolOptions = {
+  /** Whether find_entries may run (the owner's setting). Read on every call. Default: never. */
+  shareEntries?: () => boolean;
+};
+
+export function createAdvisorTools(db: BacchatDb, now: () => number = Date.now, opts: AdvisorToolOptions = {}): AdvisorTools {
+  const entriesAllowed = (): boolean => opts.shareEntries?.() === true;
   const names = async (): Promise<Map<string, string>> => new Map((await db.categories.list()).map((c) => [c.id, c.name]));
 
   const impl: Record<ToolName, (input: Record<string, unknown>) => Promise<ToolOutcome>> = {
@@ -254,10 +298,59 @@ export function createAdvisorTools(db: BacchatDb, now: () => number = Date.now):
         },
       };
     },
+
+    async find_entries(input) {
+      if (!entriesAllowed()) return bad('Reading entries is switched off in Settings.');
+      const t = now();
+      const from = parseDay(input.from);
+      const to = parseDay(input.to);
+      if (from === null || to === null) return bad('from and to must look like 2026-11-28');
+      const start = from ?? startOfDay(t) - 90 * 86_400_000;
+      const end = (to ?? startOfDay(t)) + 86_400_000 - 1;
+      if (end < start) return bad('from must be on or before to');
+      const text = typeof input.text === 'string' ? input.text.trim().toLowerCase() : '';
+      const dir = input.direction ?? 'any';
+      if (!['spent', 'received', 'moved', 'any'].includes(dir as string)) return bad('direction must be spent, received, moved or any');
+      const limit = input.limit === undefined ? 30 : input.limit;
+      if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > MAX_ENTRY_ROWS) return bad(`limit must be a whole number from 1 to ${MAX_ENTRY_ROWS}`);
+      const [rows, cats, accounts] = await Promise.all([db.entries.between(start, end), names(), db.accounts.list()]);
+      const accName = new Map(accounts.map((a) => [a.id, a.name]));
+      const kind = (e: (typeof rows)[number]): 'spent' | 'received' | 'moved' =>
+        e.transferToAccountId ? 'moved' : e.direction === 'in' ? 'received' : 'spent';
+      const found = rows
+        .filter((e) => !e.deletedAt)
+        .map((e) => ({ e, kind: kind(e), category: e.categoryId ? (cats.get(e.categoryId) ?? null) : null }))
+        .filter((x) => dir === 'any' || x.kind === dir)
+        .filter((x) => !text || [x.e.merchant, x.e.note ?? '', x.category ?? ''].some((f) => f.toLowerCase().includes(text)))
+        .sort((a, b) => b.e.at - a.e.at);
+      const shown = found.slice(0, limit);
+      return {
+        ok: true,
+        value: {
+          matched: found.length,
+          shown: shown.length,
+          spentRupees: rupees(found.filter((x) => x.kind === 'spent').reduce((s, x) => s + x.e.amountPaise, 0)),
+          receivedRupees: rupees(found.filter((x) => x.kind === 'received').reduce((s, x) => s + x.e.amountPaise, 0)),
+          entries: shown.map(({ e, kind: k, category }) => ({
+            date: dateKey(e.at),
+            kind: k,
+            amountRupees: rupees(e.amountPaise),
+            payee: e.transferToAccountId ? `To ${accName.get(e.transferToAccountId) ?? 'another account'}` : e.merchant,
+            ...(category ? { category } : {}),
+            ...(e.accountId && accName.has(e.accountId) ? { account: accName.get(e.accountId) } : {}),
+            paidWith: e.method,
+            ...(e.note ? { note: e.note } : {}),
+            ...(e.status === 'toReview' ? { toReview: true } : {}),
+          })),
+        },
+      };
+    },
   };
 
   return {
-    definitions: TOOL_DEFINITIONS,
+    get definitions() {
+      return entriesAllowed() ? [...TOOL_DEFINITIONS, ENTRY_TOOL] : TOOL_DEFINITIONS;
+    },
     async run(name, input) {
       const fn = (impl as Record<string, (i: Record<string, unknown>) => Promise<ToolOutcome>>)[name];
       if (!fn) return bad(`Unknown tool: ${name}`);

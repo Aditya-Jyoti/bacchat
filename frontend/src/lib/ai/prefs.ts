@@ -46,6 +46,8 @@ export type AiPrefsData = {
   aiScreenshotRead: boolean;
   /** Model for reading screenshots on an OpenAI-compatible endpoint; empty means the main model. */
   aiVisionModel: string;
+  /** Let Ask read single entries with their notes (find_entries). Off by default: Ask sees totals only. */
+  aiAskEntries: boolean;
 };
 
 type AiPrefsState = AiPrefsData & {
@@ -61,6 +63,7 @@ type AiPrefsState = AiPrefsData & {
   setModelsWifiOnly: (on: boolean) => void;
   setScreenshotRead: (on: boolean) => void;
   setVisionModel: (model: string) => void;
+  setAskEntries: (on: boolean) => void;
   reset: () => void;
 };
 
@@ -78,6 +81,7 @@ export const DEFAULT_AI_PREFS: AiPrefsData = {
   aiModelsWifiOnly: true,
   aiScreenshotRead: false,
   aiVisionModel: '',
+  aiAskEntries: false,
 };
 
 /** One consent per provider; a self-hosted endpoint is a different provider per host. */
@@ -121,6 +125,7 @@ export const useAiPreferences = registerPersisted(
         setModelsWifiOnly: (aiModelsWifiOnly) => set({ aiModelsWifiOnly }),
         setScreenshotRead: (aiScreenshotRead) => set({ aiScreenshotRead }),
         setVisionModel: (aiVisionModel) => set({ aiVisionModel: aiVisionModel.trim() }),
+        setAskEntries: (aiAskEntries) => set({ aiAskEntries }),
         reset: () => set({ ...DEFAULT_AI_PREFS }),
       }),
       {

@@ -20,6 +20,7 @@ import { AskHistorySection } from './settings/AskHistorySection';
 import { ModelWifiSection } from './settings/ModelWifiSection';
 import { NameSection } from './settings/NameSection';
 import { ServerSection } from './settings/ServerSection';
+import { AskEntriesSection } from './settings/AskEntriesSection';
 import { ScreenshotAiSection } from './settings/ScreenshotAiSection';
 import { SmsSection } from './settings/SmsSection';
 import { authenticate, canUseAppLock, useServices } from '../../services';
@@ -159,6 +160,7 @@ export default function K24_Settings(): React.JSX.Element {
       <SettingsGroup id="ai" icon="auto_awesome" title={t('settingsUi.groupAi')} summary={t('settingsUi.groupAiSub')}>
         <AiSection />
         <ScreenshotAiSection />
+        <AskEntriesSection />
         <ModelWifiSection />
         <AskHistorySection />
       </SettingsGroup>

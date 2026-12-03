@@ -197,6 +197,8 @@ export const en = {
     badge: 'Your key \u00B7 {model}',
     placeholder: 'Ask about your money\u2026',
     privacy: 'Only totals were shared, never transactions.',
+    privacyEntries: 'Totals, plus the entries and notes a question needs.',
+    introEntries: 'Ask about your goals, cash flow, card dues or any spend. Your notes help it explain what a spend was for.',
     q1: 'Can I afford Goa without touching my emergency fund?',
     q2: 'And if I go in January?',
     tool0: 'read \u00B7 goals',

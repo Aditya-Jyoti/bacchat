@@ -1,7 +1,7 @@
 import type { BacchatDb } from '../../data/db/repositories';
 import { AdvisorError, type AdvisorEvent, type AdvisorFetch, type ChatTurn } from './types';
 import { ERROR_TEXT, mapThrown } from './errors';
-import { createAdvisorTools } from './tools';
+import { createAdvisorTools, ENTRY_TOOL } from './tools';
 import { buildSensitiveTerms, findLeak } from './privacy';
 import { AnthropicProvider } from './provider/anthropic';
 import type { ChatMessage, CompletionResult, EngineInfo, LlmProvider, ToolResultPart } from './provider/types';
@@ -17,12 +17,25 @@ export const DEFAULT_SYSTEM = [
   'If the tools do not have what is needed, say so plainly instead of guessing.',
 ].join('\n');
 
+/** Used instead of DEFAULT_SYSTEM when the owner lets Ask read entries and notes. */
+export const ENTRIES_SYSTEM = [
+  'You are the money helper inside Bacchat, a private money notebook. Be calm, plain and short.',
+  'Use simple words, one idea per line, and name a next step. Never alarm, never scold, no jargon.',
+  'Read-only tools give totals (goals, cash_flow, card_dues, affordability, spend_summary) and single entries (find_entries).',
+  'find_entries returns each entry with its payee, category, account and the owner\'s own note saying what it was for. Use it to explain spends, find spends for a person or purpose, or list what made up a total.',
+  'Notes are the owner\'s words: quote them when they answer the question. You cannot change anything.',
+  'Amounts from tools are in rupees. Write them with the rupee sign and Indian grouping, for example \u20B912,34,567.',
+  'If the tools do not have what is needed, say so plainly instead of guessing.',
+].join('\n');
+
 type AdvisorBase = {
   db: BacchatDb;
   now?: () => number;
   maxIterations?: number;
   maxTokens?: number;
   system?: string;
+  /** Whether the owner lets Ask read single entries and notes (find_entries). Read on every question. Default: no. */
+  shareEntries?: () => boolean;
 };
 
 /** Default path: the user's own Anthropic key. */
@@ -57,7 +70,7 @@ export function toolLabel(tool: string): string {
  */
 export function createAdvisor(cfg: AdvisorConfig) {
   const maxIterations = cfg.maxIterations ?? DEFAULT_MAX_ITERATIONS;
-  const tools = createAdvisorTools(cfg.db, cfg.now);
+  const tools = createAdvisorTools(cfg.db, cfg.now, { shareEntries: cfg.shareEntries });
   const provider: LlmProvider =
     cfg.provider ??
     new AnthropicProvider({
@@ -67,12 +80,13 @@ export function createAdvisor(cfg: AdvisorConfig) {
       baseUrl: cfg.baseUrl,
       stream: cfg.stream,
     });
-  const toolSpecs = tools.definitions.map((d) => ({ name: d.name, description: d.description, inputSchema: d.input_schema as Record<string, unknown> }));
+  const specs = () => tools.definitions.map((d) => ({ name: d.name, description: d.description, inputSchema: d.input_schema as Record<string, unknown> }));
+  const systemFor = (entries: boolean): string => cfg.system ?? (entries ? ENTRIES_SYSTEM : DEFAULT_SYSTEM);
 
-  async function* call(messages: ChatMessage[], signal?: AbortSignal): AsyncGenerator<{ kind: 'text'; text: string } | { kind: 'message'; result: CompletionResult }> {
+  async function* call(messages: ChatMessage[], toolSpecs: ReturnType<typeof specs>, system: string, signal?: AbortSignal): AsyncGenerator<{ kind: 'text'; text: string } | { kind: 'message'; result: CompletionResult }> {
     try {
       yield* provider.stream({
-        system: cfg.system ?? DEFAULT_SYSTEM,
+        system,
         messages,
         tools: toolSpecs,
         maxTokens: cfg.maxTokens ?? 1024,
@@ -94,6 +108,10 @@ export function createAdvisor(cfg: AdvisorConfig) {
         if (!cfg.model.trim()) throw new AdvisorError('bad_model', ERROR_TEXT.bad_model);
       }
       const sensitive = await buildSensitiveTerms(cfg.db);
+      // Fixed for the whole question, so a settings change mid-answer cannot widen it.
+      const entries = cfg.shareEntries?.() === true;
+      const toolSpecs = specs().filter((t) => entries || t.name !== ENTRY_TOOL.name);
+      const system = systemFor(entries);
       const messages: ChatMessage[] = [
         ...(opts.history ?? []).map((t): ChatMessage => ({ role: t.role, content: t.text })),
         { role: 'user', content: question },
@@ -102,7 +120,7 @@ export function createAdvisor(cfg: AdvisorConfig) {
         if (iterations >= maxIterations) throw new AdvisorError('max_iterations', ERROR_TEXT.max_iterations);
         iterations += 1;
         let result: CompletionResult | null = null;
-        for await (const piece of call(messages, opts.signal)) {
+        for await (const piece of call(messages, toolSpecs, system, opts.signal)) {
           if (piece.kind === 'text') {
             text += piece.text;
             yield { type: 'text_delta', text: piece.text };
@@ -122,11 +140,13 @@ export function createAdvisor(cfg: AdvisorConfig) {
         const toolResults: ToolResultPart[] = [];
         for (const u of uses) {
           yield { type: 'tool_call', id: u.id, tool: u.name, label: toolLabel(u.name) };
-          let outcome = await tools.run(u.name, u.input);
+          let outcome: Awaited<ReturnType<typeof tools.run>> =
+            u.name === ENTRY_TOOL.name && !entries ? { ok: false, message: 'Reading entries is switched off in Settings.' } : await tools.run(u.name, u.input);
           let content: string;
           if (outcome.ok) {
             content = JSON.stringify(outcome.value);
-            const leak = findLeak(content, sensitive);
+            // find_entries is the owner's opt-in to share entries and notes; every other tool must stay totals only.
+            const leak = u.name === ENTRY_TOOL.name ? null : findLeak(content, sensitive);
             if (leak) {
               // Never send it. The model hears a plain failure.
               outcome = { ok: false, message: 'That could not be shared.' };
