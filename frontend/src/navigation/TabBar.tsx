@@ -5,6 +5,7 @@ import { Animated, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReduceMotion } from '../components/useReduceMotion';
+import { useKeyboardOpen } from './KeyboardInset';
 import { t } from '../lib/i18n';
 import { useTheme } from '../theme';
 import type { TabName } from './screenManifest';
@@ -24,9 +25,11 @@ const TAB_ICONS: Record<TabName, { on: IconName; off: IconName }> = {
  * sits in a rounded primaryContainer pill that grows in from the icon (a plain fade-free swap
  * when reduce motion is on). secondaryContainer was too close to the bar to read as a highlight.
  */
-export function TabBar({ state, navigation }: BottomTabBarProps): React.JSX.Element {
+export function TabBar({ state, navigation }: BottomTabBarProps): React.JSX.Element | null {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  // Typing: the keyboard takes the bottom, so the bar steps aside instead of riding on top of it.
+  if (useKeyboardOpen()) return null;
   return (
     <View
       accessibilityRole="tablist"

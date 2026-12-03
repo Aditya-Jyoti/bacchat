@@ -5,5 +5,6 @@ export * from './navigate';
 export * from './moneySegment';
 export * from './MoneySegmentedControl';
 export * from './TabBar';
+export * from './KeyboardInset';
 export * from './AppNavigator';
 export * from './linking';

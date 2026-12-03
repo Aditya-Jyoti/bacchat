@@ -9,6 +9,7 @@ import { linking } from './linking';
 import { HOLD_ROUTES, usePendingEntry } from './pendingEntry';
 import { useMoneySegment } from './moneySegment';
 import { MAIN_ROUTE, ROUTES, type ScreenDef } from './screenManifest';
+import { KeyboardInset } from './KeyboardInset';
 import { TabBar } from './TabBar';
 import { useFirstRun } from '../screens/start/firstRun';
 
@@ -99,7 +100,9 @@ export function AppNavigation(): React.JSX.Element {
       onReady={() => setRoute(ref.getCurrentRoute()?.name)}
       onStateChange={() => setRoute(ref.getCurrentRoute()?.name)}
     >
-      <RootNavigator />
+      <KeyboardInset>
+        <RootNavigator />
+      </KeyboardInset>
     </NavigationContainer>
   );
 }
