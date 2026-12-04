@@ -122,6 +122,10 @@ export class MemoryStore implements Store {
     return acc ? this.sumBytes(acc) : 0;
   }
 
+  async countAccounts(): Promise<number> {
+    return this.accounts.size;
+  }
+
   async deleteAccount(accountId: string): Promise<void> {
     const acc = this.accounts.get(accountId);
     if (!acc) return;

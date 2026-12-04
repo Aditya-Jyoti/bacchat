@@ -138,6 +138,10 @@ export function buildApp({ config, store, logger = true }: BuildOptions): Fastif
       }
       info = await store.addDevice(accountId, body.deviceName, tokenHash);
     } else {
+      // A personal server sets MAX_ACCOUNTS=1: once the owner's phone has an account, nobody else can open one.
+      if (config.maxAccounts > 0 && (await store.countAccounts()) >= config.maxAccounts) {
+        throw new HttpError(403, "registration_closed", "This server is not taking new accounts.");
+      }
       info = await store.createAccount(body.deviceName, tokenHash);
     }
     return reply.status(201).send({ accountId: info.accountId, deviceId: info.deviceId, token });

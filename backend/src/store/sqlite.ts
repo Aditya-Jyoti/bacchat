@@ -230,6 +230,10 @@ export class SqliteStore implements Store {
     return this.sumBytes(accountId);
   }
 
+  async countAccounts(): Promise<number> {
+    return (this.db.prepare("SELECT COUNT(*) AS n FROM accounts").get() as { n: number }).n;
+  }
+
   async deleteAccount(accountId: string): Promise<void> {
     this.db.prepare("DELETE FROM accounts WHERE id = ?").run(accountId);
     // Reclaim pages so erased ciphertext does not linger in free pages.

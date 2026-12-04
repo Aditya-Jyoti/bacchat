@@ -7,6 +7,8 @@ export interface Config {
   maxDevicesPerAccount: number;
   rateLimitPerMin: number;
   registerLimitPerHour: number;
+  /** Most accounts this server will hold; 0 means no limit. Joining an account with a pairing code is always allowed. */
+  maxAccounts: number;
   trustProxy: boolean;
   logLevel: string;
 }
@@ -31,6 +33,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maxDevicesPerAccount: intEnv(env, "MAX_DEVICES_PER_ACCOUNT", 20),
     rateLimitPerMin: intEnv(env, "RATE_LIMIT_PER_MIN", 120),
     registerLimitPerHour: intEnv(env, "REGISTER_LIMIT_PER_HOUR", 10),
+    maxAccounts: intEnv(env, "MAX_ACCOUNTS", 0),
     trustProxy: env.TRUST_PROXY === "true" || env.TRUST_PROXY === "1",
     logLevel: env.LOG_LEVEL || "info",
   };

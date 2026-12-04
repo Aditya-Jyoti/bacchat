@@ -73,6 +73,7 @@ The image is built on `node:22-slim`. better-sqlite3 13 crashes under Node 20, s
 | STORAGE_CAP_BYTES | 524288000 (500 MB) | Per-account storage cap (ciphertext plus nonce). Exceeding it returns 413 |
 | MAX_BLOB_BYTES | 10485760 (10 MB) | Largest single blob (decoded ciphertext). Exceeding it returns 413 |
 | MAX_DEVICES_PER_ACCOUNT | 20 | Device limit when pairing |
+| MAX_ACCOUNTS | 0 | Most accounts the server holds, 0 for no limit. Set 1 on a personal server once your phone has signed up; pairing more devices still works |
 | RATE_LIMIT_PER_MIN | 120 | Requests per minute per client IP (0 disables) |
 | REGISTER_LIMIT_PER_HOUR | 10 | Registrations per hour per client IP (0 disables) |
 | TRUST_PROXY | false | Trust X-Forwarded-For (set true only behind your own reverse proxy) |

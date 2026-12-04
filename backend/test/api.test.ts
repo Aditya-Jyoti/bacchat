@@ -292,6 +292,18 @@ describe.each(["memory", "sqlite"] as const)("API with %s store", (kind) => {
     expect((await reg()).statusCode).toBe(429);
   });
 
+  it("closes sign-up at MAX_ACCOUNTS but still lets devices pair in", async () => {
+    const { app } = make(kind, { maxAccounts: 1 });
+    const owner = await register(app, "Phone");
+    const second = await app.inject({ method: "POST", url: "/v1/register", payload: { deviceName: "Stranger" } });
+    expect(second.statusCode).toBe(403);
+    expect(second.json().error).toBe("registration_closed");
+    const pair = await app.inject({ method: "POST", url: "/v1/devices/pairing", headers: auth(owner.token) });
+    const joined = await app.inject({ method: "POST", url: "/v1/register", payload: { deviceName: "MCP", pairingCode: pair.json().pairingCode } });
+    expect(joined.statusCode).toBe(201);
+    expect(joined.json().accountId).toBe(owner.accountId);
+  });
+
   it("returns 404 json for unknown routes", async () => {
     const { app } = make(kind);
     const res = await app.inject({ method: "GET", url: "/nope" });

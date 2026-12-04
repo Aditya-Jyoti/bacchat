@@ -59,5 +59,7 @@ export interface Store {
   listBlobs(accountId: string): Promise<BlobSummary[]>;
   usedBytes(accountId: string): Promise<number>;
   deleteAccount(accountId: string): Promise<void>;
+  /** Number of accounts on this server. */
+  countAccounts(): Promise<number>;
   close(): Promise<void>;
 }
