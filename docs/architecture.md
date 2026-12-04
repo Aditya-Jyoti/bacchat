@@ -19,7 +19,11 @@ flowchart LR
     APP -->|on-device GGUF model| LLM[llama.rn]
     SMS[SMS received] -->|read on device| APP
     SH[Share sheet image] --> APP
+    MCP[Bacchat MCP, self-hosted, optional] -->|reads blobs as a paired device, decrypts with the passphrase| BE
+    CL[Claude] -->|read-only tools, bearer token| MCP
 ```
+
+The optional MCP server (`mcp/`) is a separate container the owner runs beside their own Bacchat Cloud. It holds the sync passphrase, so it can read the notebook; the backend itself still only sees ciphertext.
 
 Email is read from text the user pastes or shares; there is no mailbox integration (see section 7).
 

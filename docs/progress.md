@@ -29,6 +29,7 @@ flowchart LR
 - [x] M6 Backend and Docker: API from backend.md, SQLite storage, cap, tests, Dockerfile, compose
 - [x] M7 Sync client (done and wired into k25, k26): Argon2id and XChaCha20-Poly1305, push and pull with baseVersion, k25, k26, k9 conflict reuse
 - [x] M8 Native Android modules (written, not compiled in this sandbox): SMS and notification reader, share intent, Material You dynamic colour, keystore and biometrics, launcher shortcut
+- [x] MCP server for Claude (mcp/): read-only tools over the decrypted backup; backend MAX_ACCOUNTS sign-up lock
 - [ ] M9 Polish and accessibility (lock, profile, art, icons, assets done; device checks and TalkBack audit pending)
 - [x] App gaps (TS): k24 rows (Ask history, NPS NAV address, Wi-Fi only models), pending ingest conflicts sheet and k4 banner, cleanOcr in k7, AI insight text on Home, background unload, wallpaper re-read on foreground (real network probe still to wire)
 

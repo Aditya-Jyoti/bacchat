@@ -21,6 +21,7 @@ frontend/   React Native app (TypeScript). Own package.json and build files.
   src/data/         Sample data, repositories, local database
   src/lib/          Formatters (INR), reconciliation, sync client, AI client
 backend/    Sync service ("Bacchat Cloud"). Node + TypeScript. Own package.json, Dockerfile.
+mcp/        Read-only MCP server for Claude over the encrypted backup. Node + TypeScript. Own package.json, Dockerfile.
 docs/       Design and engineering docs, work log, progress. Mermaid for all diagrams.
 ```
 
