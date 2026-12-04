@@ -42,9 +42,8 @@ Until the device token and passphrase are set the server runs and every tool say
    `docker exec bacchat-mcp node dist/pair.js <code>` (BACCHAT_SYNC_URL must be set), or locally
    `BACCHAT_SYNC_URL=... npm run pair -- <code>`. It prints `BACCHAT_DEVICE_TOKEN=...`.
 4. Set BACCHAT_DEVICE_TOKEN and BACCHAT_PASSPHRASE, restart. The log says `backup opened: N entries`.
-5. In claude.ai: Settings > Connectors > Add custom connector, URL `https://<host>/<MCP_TOKEN>/mcp`
-   (claude.ai takes only a URL). Clients that can send headers can use `https://<host>/mcp` with
-   `Authorization: Bearer <MCP_TOKEN>` instead. Anything else gets a 404.
+5. In claude.ai: Settings > Connectors > Add custom connector, URL `https://<host>/mcp`, and add the
+   request header `Authorization: Bearer <MCP_TOKEN>`.
 
 To cut access, remove the "Claude MCP" device on the phone (Backup > Devices) or change MCP_TOKEN.
 

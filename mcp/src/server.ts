@@ -1,7 +1,6 @@
 /**
- * Bacchat MCP over streamable HTTP, stateless (one server per request). A request is let in with
- * "Authorization: Bearer <MCP_TOKEN>" on /mcp, or at /<MCP_TOKEN>/mcp for clients that take only a URL
- * (claude.ai custom connectors). The public route through Traefik checks the same token first.
+ * Bacchat MCP over streamable HTTP, stateless (one server per request). Every /mcp request must carry
+ * "Authorization: Bearer <MCP_TOKEN>"; the public route through Traefik checks the same token first.
  */
 import { createServer, type IncomingMessage } from 'node:http';
 import { timingSafeEqual } from 'node:crypto';
@@ -19,14 +18,9 @@ const source: Source = config.backup
     };
 const expected = Buffer.from(`Bearer ${config.mcpToken}`);
 
-const same = (a: Buffer, b: Buffer): boolean => a.length === b.length && timingSafeEqual(a, b);
-const secretPath = Buffer.from(`/${config.mcpToken}/mcp`);
-
-/** "header", "path" or null. */
-function access(req: IncomingMessage, path: string): 'header' | 'path' | null {
-  if (path === '/mcp' && same(Buffer.from(req.headers.authorization ?? ''), expected)) return 'header';
-  if (path !== '/mcp' && same(Buffer.from(path), secretPath)) return 'path';
-  return null;
+function authorised(req: IncomingMessage): boolean {
+  const got = Buffer.from(req.headers.authorization ?? '');
+  return got.length === expected.length && timingSafeEqual(got, expected);
 }
 
 async function body(req: IncomingMessage): Promise<unknown> {
@@ -46,9 +40,12 @@ const server = createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'application/json' }).end('{"status":"ok"}');
     return;
   }
-  if (!access(req, path)) {
-    // Same answer for a wrong path and a wrong token, so the token cannot be probed.
+  if (path !== '/mcp') {
     res.writeHead(404).end();
+    return;
+  }
+  if (!authorised(req)) {
+    res.writeHead(401, { 'www-authenticate': 'Bearer' }).end();
     return;
   }
   if (req.method !== 'POST') {
